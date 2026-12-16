@@ -53,7 +53,8 @@ public class TagService {
                            .join(TAG).on(REPORT_VIDEO_COMMENT_TAG.TAG_ID.eq(TAG.ID))
                            .join(REPORT).on(REPORT_VIDEO_COMMENT.REPORT_ID.eq(REPORT.ID))
                            .where(TAG.ID.in(tags.stream().map(TagDTO::id).collect(toSet())),
-                                  REPORT.FINISHED_AT.isNotNull())
+                                  REPORT.FINISHED_AT.isNotNull(),
+                                  REPORT.INTERNAL.isFalse())
                            .groupBy(REPORT_VIDEO_COMMENT.ID,
                                     REPORT_VIDEO_COMMENT.TIMESTAMP_IN_SECONDS,
                                     REPORT_VIDEO_COMMENT.COMMENT,
@@ -80,7 +81,8 @@ public class TagService {
                                                .join(REPORT_VIDEO_COMMENT_TAG).on(REPORT_VIDEO_COMMENT.ID.eq(REPORT_VIDEO_COMMENT_TAG.REPORT_VIDEO_COMMENT_ID))
                                                .join(REPORT).on(REPORT_VIDEO_COMMENT.REPORT_ID.eq(REPORT.ID))
                                                .where(REPORT_VIDEO_COMMENT_TAG.TAG_ID.in(tags.stream().map(TagDTO::id).collect(toSet())),
-                                                      REPORT.FINISHED_AT.isNotNull()));
+                                                      REPORT.FINISHED_AT.isNotNull(),
+                                                      REPORT.INTERNAL.isFalse()));
 
         log.info("tag search for tags={}, page={}, pageSize={} took {}",
                  tags, page, pageSize, stopWatch);

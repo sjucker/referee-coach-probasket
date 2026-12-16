@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -103,6 +104,10 @@ public class SecurityConfiguration {
     private List<SimpleGrantedAuthority> getCurrentAuthorities(Jwt jwt) {
         var login = userService.findById(Long.valueOf(jwt.getSubject()))
                                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + jwt.getSubject()));
+
+        if (!login.active()) {
+            throw new DisabledException("User not active: " + jwt.getSubject());
+        }
 
         var currentAuthorities = new ArrayList<SimpleGrantedAuthority>();
         if (login.refereeCoach()) currentAuthorities.add(new SimpleGrantedAuthority(REFEREE_COACH.name()));

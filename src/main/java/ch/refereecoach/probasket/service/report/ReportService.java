@@ -348,25 +348,31 @@ public class ReportService {
             reportVideoCommentDao.insert(newReportVideoComment);
             totalVideoCommentsAdded.incrementAndGet();
 
-            // add references to other reports
-            reportIds.stream()
-                     .filter(id -> !Objects.equals(id, report.getId()))
-                     .forEach(id -> reportVideoCommentRefDao.insert(new ReportVideoCommentRef(id, newReportVideoComment.getId(), false)));
+            // add references to other reports, unless the source report is internal (its comments must not become visible to other referees)
+            if (!report.getInternal()) {
+                reportIds.stream()
+                         .filter(id -> !Objects.equals(id, report.getId()))
+                         .forEach(id -> reportVideoCommentRefDao.insert(new ReportVideoCommentRef(id, newReportVideoComment.getId(), false)));
+            }
         });
 
         if (totalRepliesAdded.get() > 0 || totalVideoCommentsAdded.get() > 0) {
-            reportIds.stream()
-                     .filter(id -> !Objects.equals(id, report.getId()))
-                     .forEach(id -> {
-                         var otherReport = reportDao.fetchOneById(id);
-                         if (otherReport.getFinishedAt() == null || otherReport.getInternal()) {
-                             // reportee is not (yet) allowed to access this report
-                             return;
-                         }
-                         var referee = userService.getById(otherReport.getReporteeId());
+            // notify the reportees of this report and - if the comments are shared - of the other reports of the same game & coach
+            var reportIdsToNotify = report.getInternal() ? Set.of(report.getId()) : reportIds;
+            reportIdsToNotify.forEach(id -> {
+                var reportToNotify = Objects.equals(id, report.getId()) ? report : reportDao.fetchOneById(id);
+                if (reportToNotify.getFinishedAt() == null || reportToNotify.getInternal()) {
+                    // reportee is not (yet) allowed to access this report
+                    return;
+                }
+                if (Objects.equals(reportToNotify.getReporteeId(), commenter.id())) {
+                    // do not notify the commenter about own comments
+                    return;
+                }
+                var referee = userService.getById(reportToNotify.getReporteeId());
 
-                         mailService.sendNewDiscussionMail(commenter, referee, otherReport);
-                     });
+                mailService.sendNewDiscussionMail(commenter, referee, reportToNotify);
+            });
 
             if (!Objects.equals(report.getCoachId(), commenter.id())) {
                 // send to coach as well
