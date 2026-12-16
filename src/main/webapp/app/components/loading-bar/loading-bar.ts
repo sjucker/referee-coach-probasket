@@ -7,7 +7,7 @@ import {MatProgressBar} from "@angular/material/progress-bar";
         MatProgressBar
     ],
     templateUrl: './loading-bar.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './loading-bar.scss'
 })
 export class LoadingBar {

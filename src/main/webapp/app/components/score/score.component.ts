@@ -11,7 +11,7 @@ import {HasScoreDTO, ScoreUtil} from "../../util/score-util";
         FormsModule
     ],
     templateUrl: './score.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './score.component.scss'
 })
 export class Score {

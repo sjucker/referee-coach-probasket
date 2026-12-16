@@ -1,4 +1,4 @@
-import {AfterViewInit, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
+import {AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, OnDestroy, signal, viewChild} from '@angular/core';
 import {Header} from '../components/header/header';
 import {LoadingBar} from '../components/loading-bar/loading-bar';
 import {ActivatedRoute, Router} from '@angular/router';
@@ -36,7 +36,7 @@ import {AuthService} from "../auth.service";
     selector: 'app-discuss',
     imports: [Header, LoadingBar, GameInfo, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader, MatCardTitle, MatIconModule, MatTooltipModule, NgClass, DatePipe, MatFormFieldModule, CdkTextareaAutosize, MatInput, FormsModule, MatIconButton, VideoPlayer],
     templateUrl: './discuss.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './discuss.scss',
 })
 export class DiscussPage implements OnDestroy, AfterViewInit, HasUnsavedChanges {
@@ -176,7 +176,7 @@ export class DiscussPage implements OnDestroy, AfterViewInit, HasUnsavedChanges 
     }
 
     deleteReply(videoComment: ReportVideoCommentDTO, reply: ReportVideoCommentReplyDTO) {
-        videoComment.replies = videoComment.replies.filter(r => r !== reply);
+        this.updateReplies(videoComment, replies => replies.filter(r => r !== reply));
         this.newReplies.update(values => {
             return values.filter(r => !(r.commentId === videoComment.id && r.reply === reply.reply));
         });
@@ -197,16 +197,23 @@ export class DiscussPage implements OnDestroy, AfterViewInit, HasUnsavedChanges 
                     }];
                 });
 
-                videoComment.replies.push({
+                this.updateReplies(videoComment, replies => [...replies, {
                     id: 0,
                     reply: reply,
                     createdBy: 'New Reply',
                     createdAt: DateTime.now().toISO(),
                     createdById: dto.reporteeId,
-                });
+                }]);
 
                 this.unsavedChanges.set(true);
             }
+        });
+    }
+
+    private updateReplies(videoComment: ReportVideoCommentDTO, fn: (replies: ReportVideoCommentReplyDTO[]) => ReportVideoCommentReplyDTO[]) {
+        this.report.update(report => report && {
+            ...report,
+            videoComments: report.videoComments.map(c => c === videoComment ? {...c, replies: fn(c.replies)} : c)
         });
     }
 

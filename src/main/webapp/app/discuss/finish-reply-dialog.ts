@@ -30,7 +30,7 @@ export interface FinishReplyDialogData {
             <button mat-flat-button [mat-dialog-close]="true">Finish</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './reply-dialog.scss',
 })
 export class FinishReplyDialog {

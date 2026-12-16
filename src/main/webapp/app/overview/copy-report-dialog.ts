@@ -37,7 +37,7 @@ export interface CopyReportDialogData {
             <button mat-flat-button [mat-dialog-close]="selectedReferee">Copy</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styles: []
 })
 export class CopyReportDialog implements OnInit {

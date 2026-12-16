@@ -20,7 +20,7 @@ import {RefereeReportDTO} from "../../rest";
             <button mat-flat-button [mat-dialog-close]="true">Finish</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styles: []
 })
 export class FinishRefereeReportDialog {

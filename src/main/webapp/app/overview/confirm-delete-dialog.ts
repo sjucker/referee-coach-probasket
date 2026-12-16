@@ -23,7 +23,7 @@ export interface ConfirmDeleteData {
             <button color="warn" mat-flat-button [mat-dialog-close]="true">{{ data.confirmText || 'Delete' }}</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styles: []
 })
 export class ConfirmDeleteDialog {

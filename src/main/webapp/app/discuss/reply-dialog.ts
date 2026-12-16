@@ -29,7 +29,7 @@ import {MatInputModule} from "@angular/material/input";
             <button mat-flat-button [mat-dialog-close]="reply">Reply</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './reply-dialog.scss',
 })
 export class ReplyDialog {
