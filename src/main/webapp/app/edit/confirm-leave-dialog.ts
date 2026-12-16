@@ -16,7 +16,7 @@ import {MatButtonModule} from '@angular/material/button';
             <button mat-flat-button [mat-dialog-close]="false">Stay on this page</button>
         </mat-dialog-actions>
     `,
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styles: []
 })
 export class ConfirmLeaveDialog {

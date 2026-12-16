@@ -21,7 +21,7 @@ import {MatIconModule} from "@angular/material/icon";
         MatIconModule,
     ],
     templateUrl: './game-info.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './game-info.scss'
 })
 export class GameInfo {

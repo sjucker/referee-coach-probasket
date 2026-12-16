@@ -9,7 +9,7 @@ import {DomSanitizer} from "@angular/platform-browser";
         YouTubePlayer
     ],
     templateUrl: './video-player.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './video-player.scss'
 })
 export class VideoPlayer implements AfterViewInit, OnDestroy {
