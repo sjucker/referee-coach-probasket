@@ -24,6 +24,8 @@ import static ch.refereecoach.probasket.jooq.Tables.REPORT_CRITERIA;
 import static ch.refereecoach.probasket.jooq.tables.Report.REPORT;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
+import static org.apache.commons.lang3.StringUtils.truncate;
+import static org.apache.poi.ss.SpreadsheetVersion.EXCEL2007;
 import static org.apache.poi.ss.usermodel.DateUtil.getExcelDate;
 import static org.jooq.Records.mapping;
 import static org.jooq.impl.DSL.multiset;
@@ -33,6 +35,8 @@ import static org.jooq.impl.DSL.select;
 @Service
 @RequiredArgsConstructor
 public class ExportService {
+
+    private static final int COMMENT_COLUMN_WIDTH = 60 * 256; // unit is 1/256th of a character
 
     private final DSLContext jooqDsl;
 
@@ -44,6 +48,8 @@ public class ExportService {
             var creationHelper = wb.getCreationHelper();
             var dateCellStyle = wb.createCellStyle();
             dateCellStyle.setDataFormat(creationHelper.createDataFormat().getFormat("dd.MM.yyyy"));
+            var commentCellStyle = wb.createCellStyle();
+            commentCellStyle.setWrapText(true);
 
             var rowIndex = 0;
             var headerRow = sheet.createRow(rowIndex++);
@@ -68,7 +74,11 @@ public class ExportService {
                 headerRow.createCell(columnIndex++).setCellValue(categoryType.getShortDescription());
             }
             headerRow.createCell(columnIndex++).setCellValue(POINTS_TO_KEEP.getShortDescription());
+            var keepCommentColumnIndex = columnIndex++;
+            headerRow.createCell(keepCommentColumnIndex).setCellValue(POINTS_TO_KEEP.getShortDescription() + " Comment");
             headerRow.createCell(columnIndex++).setCellValue(POINTS_TO_IMPROVE.getShortDescription());
+            var improveCommentColumnIndex = columnIndex++;
+            headerRow.createCell(improveCommentColumnIndex).setCellValue(POINTS_TO_IMPROVE.getShortDescription() + " Comment");
 
             for (var gameSummary : gameSummaries) {
                 var row = sheet.createRow(rowIndex++);
@@ -95,11 +105,21 @@ public class ExportService {
                 }
 
                 row.createCell(columnIndex++).setCellValue(gameSummary.pointsToKeep().stream().map(CriteriaType::getDescription).collect(joining(", ")));
+                var keepCommentCell = row.createCell(columnIndex++);
+                keepCommentCell.setCellValue(truncate(gameSummary.pointsToKeepComment(), EXCEL2007.getMaxTextLength()));
+                keepCommentCell.setCellStyle(commentCellStyle);
                 row.createCell(columnIndex++).setCellValue(gameSummary.pointsToImprove().stream().map(CriteriaType::getDescription).collect(joining(", ")));
+                var improveCommentCell = row.createCell(columnIndex++);
+                improveCommentCell.setCellValue(truncate(gameSummary.pointsToImproveComment(), EXCEL2007.getMaxTextLength()));
+                improveCommentCell.setCellStyle(commentCellStyle);
             }
 
             for (int i = 0; i < columnIndex; i++) {
-                sheet.autoSizeColumn(i);
+                if (i == keepCommentColumnIndex || i == improveCommentColumnIndex) {
+                    sheet.setColumnWidth(i, COMMENT_COLUMN_WIDTH);
+                } else {
+                    sheet.autoSizeColumn(i);
+                }
             }
 
             wb.write(out);
@@ -125,13 +145,14 @@ public class ExportService {
                                               .orderBy(REPORT_CRITERIA.ID.asc())
                                       ).convertFrom(it -> it.map(mapping(v -> CriteriaType.valueOf(v)))),
                               multiset(
-                                      select(REPORT_CRITERIA.TYPE)
-                                              .from(REPORT_CRITERIA)
-                                              .join(REPORT_COMMENT).on(REPORT_COMMENT.ID.eq(REPORT_CRITERIA.REPORT_COMMENT_ID))
+                                      select(REPORT_COMMENT.TYPE,
+                                             REPORT_COMMENT.COMMENT)
+                                              .from(REPORT_COMMENT)
                                               .where(REPORT_COMMENT.REPORT_ID.eq(REPORT.ID),
-                                                     REPORT_CRITERIA.STATE.eq(CriteriaState.TRUE.name()))
-                                              .orderBy(REPORT_CRITERIA.ID.asc())
-                                      ).convertFrom(it -> it.map(mapping(v -> CriteriaType.valueOf(v))))
+                                                     REPORT_COMMENT.TYPE.in(POINTS_TO_KEEP.name(), POINTS_TO_IMPROVE.name()),
+                                                     REPORT_COMMENT.COMMENT.isNotNull())
+                                              .orderBy(REPORT_COMMENT.ID.asc())
+                                      ).convertFrom(it -> it.map(mapping(CommentText::of)))
                              )
                       .from(REPORT)
                       .where(REPORT.FINISHED_AT.isNotNull(),
@@ -143,21 +164,33 @@ public class ExportService {
                           var scores = it.value2().stream().collect(toMap(CommentScore::commentType, CommentScore::score));
                           var pointsToKeep = it.value3().stream().filter(p -> p.getCategoryType() == POINTS_TO_KEEP).toList();
                           var pointsToImprove = it.value3().stream().filter(p -> p.getCategoryType() == POINTS_TO_IMPROVE).toList();
+                          var comments = it.value4().stream().collect(toMap(CommentText::commentType, CommentText::comment));
                           return new GameSummary(report.getGameDate(), report.getGameNumber(), report.getGameCompetition(),
                                                  "%s - %s".formatted(report.getGameHomeTeam(), report.getGameGuestTeam()),
-                                                 report.getCoachName(), report.getReporteeName(), Rank.of(report.getReporteeRank()).map(Rank::name).orElse(""), report.getOverallScore(), report.getInternal(),
-                                                 scores, pointsToKeep, pointsToImprove);
+                                                 report.getCoachName(), report.getReporteeName(), Rank.of(report.getReporteeRank()).map(Rank::name)
+                                                                                                      .orElse(""), report.getOverallScore(), report.getInternal(),
+                                                 scores,
+                                                 pointsToKeep, comments.getOrDefault(POINTS_TO_KEEP, ""),
+                                                 pointsToImprove, comments.getOrDefault(POINTS_TO_IMPROVE, ""));
                       });
     }
 
     private record GameSummary(LocalDate date, String gameNumber, String competition, String teams, String coach, String referee, String refereeRank, BigDecimal overallScore, boolean internal,
-                               Map<CategoryType, BigDecimal> scoresPerType, List<CriteriaType> pointsToKeep, List<CriteriaType> pointsToImprove) {
+                               Map<CategoryType, BigDecimal> scoresPerType,
+                               List<CriteriaType> pointsToKeep, String pointsToKeepComment,
+                               List<CriteriaType> pointsToImprove, String pointsToImproveComment) {
 
     }
 
     private record CommentScore(CategoryType commentType, BigDecimal score) {
         public static CommentScore of(String categoryType, BigDecimal score) {
             return new CommentScore(CategoryType.valueOf(categoryType), score);
+        }
+    }
+
+    private record CommentText(CategoryType commentType, String comment) {
+        public static CommentText of(String categoryType, String comment) {
+            return new CommentText(CategoryType.valueOf(categoryType), comment);
         }
     }
 
